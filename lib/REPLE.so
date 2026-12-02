@@ -148,7 +148,7 @@ clashverge官网：https://www.clashverge.dev/install.html
 
 之后打开节点页面。给节点测延迟，之后手动选择节点，不会测延迟的，看一下我们的使用文档里的clash meta 安卓客户端教程
 
-其实就是点闪电符号就能测速
+点闪电符号就能测速
 
 不会用分组的情况下不要用分组，保持分组在proxies/global，否则节点会失效
 
