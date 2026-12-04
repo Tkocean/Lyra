@@ -1,4 +1,4 @@
-name: Build mihomo ( rules.mrs )
+name: Build mihomo Multi-MRS
 
 permissions:
   contents: write
@@ -6,16 +6,10 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
-      rule_url:
-        description: 'url'
+      mihomo_version:
         required: true
-        default: 'https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Clash.yaml'
-      output_name:
-        description: 'mrs'
-        required: true
-        default: 'manual.mrs'
+        default: 'latest'
       output_dir:
-        description: 'dir'
         required: false
         default: 'lib'
   schedule:
@@ -26,50 +20,74 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Prepare variables (schedule-safe)
         id: vars
         run: |
-          RULE_URL="${{ github.event.inputs.rule_url }}"
-          OUTPUT_NAME="${{ github.event.inputs.output_name }}"
+          MIHOMO_VERSION="${{ github.event.inputs.mihomo_version }}"
           OUTPUT_DIR="${{ github.event.inputs.output_dir }}"
 
-          RULE_URL="${RULE_URL:-https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Clash.yaml}"
-          OUTPUT_NAME="${OUTPUT_NAME:-fuckad.mrs}"
+          MIHOMO_VERSION="${MIHOMO_VERSION:-latest}"
           OUTPUT_DIR="${OUTPUT_DIR:-lib}"
 
-          echo "RULE_URL=$RULE_URL" >> $GITHUB_ENV
-          echo "OUTPUT_NAME=$OUTPUT_NAME" >> $GITHUB_ENV
+          echo "MIHOMO_VERSION=$MIHOMO_VERSION" >> $GITHUB_ENV
           echo "OUTPUT_DIR=$OUTPUT_DIR" >> $GITHUB_ENV
+
+      - name: Cache mihomo
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mihomo
+          key: mihomo-${{ env.MIHOMO_VERSION }}
 
       - name: Setup mihomo
         run: |
           set -e
 
-          # 自动获取并下载 mihomo 最新 Release
-          MIHOMO_URL=$(curl -s https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | grep "browser_download_url" | grep "linux-amd64" | grep -v "compatible" | cut -d '"' -f 4)
-          echo "Downloading mihomo from $MIHOMO_URL"
-          
-          curl -fL -o mihomo.gz "$MIHOMO_URL"
-          gzip -d mihomo.gz
-          chmod +x mihomo
-          sudo mv mihomo /usr/local/bin/mihomo
+          BIN_DIR="$HOME/.cache/mihomo/$MIHOMO_VERSION"
+          BIN_PATH="$BIN_DIR/mihomo"
 
-      - name: Compile rule-set
+          if [ ! -x "$BIN_PATH" ]; then
+            mkdir -p "$BIN_DIR"
+            
+            if [ "$MIHOMO_VERSION" = "latest" ]; then
+              MIHOMO_URL=$(curl -s https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | grep "browser_download_url" | grep "linux-amd64" | grep -v "compatible" | cut -d '"' -f 4)
+            else
+              MIHOMO_URL="https://github.com/MetaCubeX/mihomo/releases/download/v${MIHOMO_VERSION}/mihomo-linux-amd64-v${MIHOMO_VERSION}.gz"
+            fi
+
+            echo "Downloading mihomo from $MIHOMO_URL"
+            curl -fL -o mihomo.gz "$MIHOMO_URL"
+            gzip -d mihomo.gz
+            mv mihomo "$BIN_PATH"
+            chmod +x "$BIN_PATH"
+          fi
+
+          sudo ln -sf "$BIN_PATH" /usr/local/bin/mihomo
+
+      - name: Compile rule-sets
         run: |
           set -e
           cd "$GITHUB_WORKSPACE"
 
           mkdir -p "$OUTPUT_DIR"
-          TEMP_FILE="$OUTPUT_DIR/temp_${OUTPUT_NAME%.mrs}.yaml"
 
-          curl -fL -o "$TEMP_FILE" "$RULE_URL"
+          rules=(
+            "fuckad.mrs|https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Clash.yaml"
+            "crisp.mrs|https://raw.githubusercontent.com/你的用户名/你的仓库名/main/rules/crisp.yaml"
+          )
 
-          mihomo convert-ruleset domain yaml "$TEMP_FILE" "$OUTPUT_DIR/$OUTPUT_NAME"
-          
-          rm -f "$TEMP_FILE"
+          for item in "${rules[@]}"; do
+            name="${item%%|*}"
+            url="${item#*|}"
+            temp_file="$OUTPUT_DIR/temp_${name%.mrs}.yaml"
+
+            curl -fL -o "$temp_file" "$url"
+            
+            mihomo convert-ruleset domain yaml "$temp_file" "$OUTPUT_DIR/$name"
+            
+            rm -f "$temp_file"
+          done
 
       - name: Commit result
         run: |
@@ -78,9 +96,9 @@ jobs:
 
           git config user.name github-actions
           git config user.email actions@github.com
-          git add "$OUTPUT_DIR/$OUTPUT_NAME"
+          git add "$OUTPUT_DIR"/*.mrs
 
           if ! git diff --cached --quiet; then
-            git commit -m "build: update mihomo $OUTPUT_NAME"
+            git commit -m "build: update multi rule-sets"
             git push
           fi
