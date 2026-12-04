@@ -73,8 +73,8 @@ jobs:
           mkdir -p "$OUTPUT_DIR"
 
           rules=(
-            "fuckad.mrs|https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Clash.yaml"
-            "crisp.mrs|https://raw.githubusercontent.com/你的用户名/你的仓库名/main/rules/crisp.yaml"
+            "Multir.mrs|https://raw.githubusercontent.com/Tkocean/Lyra/refs/heads/main/lib/Multir.yaml"
+            "Multid.mrs|https://raw.githubusercontent.com/Tkocean/Lyra/refs/heads/main/lib/Multid.yaml"
           )
 
           for item in "${rules[@]}"; do
