@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       mihomo_version:
-        description: 'mihomo version (latest or 1.19.34)'
+        description: 'mihomo'
         required: true
         default: 'latest'
         type: string
