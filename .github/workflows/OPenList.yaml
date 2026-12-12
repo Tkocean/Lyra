@@ -6,11 +6,11 @@ on:
       version:
         description: 'OPenList git tag version'
         required: true
-        default: 'v4.2.3'
+        default: 'v4.2.10'
       go_version:
         description: 'Go version'
         required: true
-        default: '1.26.4'
+        default: '1.27.5'
       build_frontend_only:
         description: 'ONLY build frontend'
         required: true
@@ -149,7 +149,7 @@ jobs:
           git clone https://github.com/OpenListTeam/OpenList-Frontend.git
           cd OpenList-Frontend
           chmod +x build.sh
-          ./build.sh --dev --lite --compress --skip-i18n
+          ./build.sh --release --compress --skip-i18n
       - uses: actions/upload-artifact@v4
         with:
           name: frontend-dist
